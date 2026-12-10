@@ -39,7 +39,7 @@ export async function signup(_: FormState, f: FormData): Promise<FormState> {
   if (!isEmail(email)) return { error: "Enter your email address, like name@gmail.com.", fields };
   if (password.length < 8) return { error: "Use a password with at least 8 characters.", fields };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: { emailRedirectTo: `${await origin()}/auth/confirm` },
@@ -49,6 +49,8 @@ export async function signup(_: FormState, f: FormData): Promise<FormState> {
     if (error.status === 429) return { error: "Too many sign-ups from here. Wait a few minutes, then try again.", fields };
     return { error: "We couldn't create your account. Check your email address and try again.", fields };
   }
+  // With email confirmation turned off in Supabase, sign-up logs the user straight in.
+  if (data.session) redirect("/onboarding");
   return { message: `Almost done! We sent a link to ${email}. Open it on this phone to confirm your email.` };
 }
 
