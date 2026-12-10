@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { LayoutGrid, List, Search, X } from "lucide-react";
+import { LayoutGrid, List, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,23 +12,30 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { StatusBadge } from "@/components/status-badge";
-import { WatchDial } from "@/components/watch-dial";
+import { WatchThumb } from "@/components/watch-thumb";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { setStatus } from "@/app/(app)/actions";
 import { formatPeso } from "@/lib/money";
-import { watchName, type Watch } from "@/lib/sample-data";
+import { costBasis, todayIn, watchName, type Status } from "@/lib/watch";
+import type { WatchRow as Watch } from "@/server/data";
 import { cn } from "@/lib/utils";
 
 const filters = ["All", "Available", "Reserved", "Incoming", "Consigned", "Sold", "Archived"] as const;
 type Filter = (typeof filters)[number];
 const sorts = {
-  newest: { label: "Newest first", fn: (a: Watch, b: Watch) => b.acquiredOn.localeCompare(a.acquiredOn) },
-  oldest: { label: "Oldest stock first", fn: (a: Watch, b: Watch) => a.acquiredOn.localeCompare(b.acquiredOn) },
-  priceHigh: { label: "Price: high to low", fn: (a: Watch, b: Watch) => b.asking - a.asking },
-  priceLow: { label: "Price: low to high", fn: (a: Watch, b: Watch) => a.asking - b.asking },
+  newest: { label: "Newest first", fn: (a: Watch, b: Watch) => b.acquired_on.localeCompare(a.acquired_on) || b.created_at.localeCompare(a.created_at) },
+  oldest: { label: "Oldest stock first", fn: (a: Watch, b: Watch) => a.acquired_on.localeCompare(b.acquired_on) },
+  priceHigh: { label: "Price: high to low", fn: (a: Watch, b: Watch) => (b.asking_cents ?? 0) - (a.asking_cents ?? 0) },
+  priceLow: { label: "Price: low to high", fn: (a: Watch, b: Watch) => (a.asking_cents ?? 0) - (b.asking_cents ?? 0) },
 };
 type SortKey = keyof typeof sorts;
 
-const TODAY = Date.UTC(2026, 11, 10); // sample "today" so ages stay stable in the prototype
-const daysInStock = (w: Watch) => Math.round((TODAY - Date.parse(w.acquiredOn)) / 86_400_000);
+const TODAY = Date.parse(todayIn("Asia/Manila"));
+const daysInStock = (w: Watch) => Math.max(0, Math.round((TODAY - Date.parse(w.acquired_on)) / 86_400_000));
+const price = (w: Watch) => (w.asking_cents === null ? "No price" : formatPeso(w.asking_cents));
+const bulkStatuses: [Exclude<Status, "sold">, string][] = [["available", "Available"], ["reserved", "Reserved"], ["incoming", "Incoming"]];
 
 function matches(w: Watch, f: Filter, q: string) {
   if (f === "Consigned" ? w.ownership !== "consigned" : f === "All" ? w.status === "archived" : w.status !== f.toLowerCase()) return false;
@@ -35,10 +43,10 @@ function matches(w: Watch, f: Filter, q: string) {
   return q.split(/\s+/).every((t) => hay.includes(t));
 }
 
-export function InventoryView({ initial }: { initial: Watch[] }) {
-  const [items, setItems] = useState(initial);
+export function InventoryView({ items, canEdit }: { items: Watch[]; canEdit: boolean }) {
   const [filter, setFilter] = useState<Filter>("All");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(useSearchParams().get("q") ?? "");
+  const [, startTransition] = useTransition();
   const [sort, setSort] = useState<SortKey>("newest");
   const [view, setView] = useState<"grid" | "table">("table");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -56,26 +64,54 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
       return n;
     });
 
-  const archiveSelected = () => {
-    const before = items;
-    setItems(items.map((w) => (selected.has(w.id) ? { ...w, status: "archived" } : w)));
-    const n = selected.size;
-    setSelected(new Set());
-    toast.success(`${n} ${n === 1 ? "watch" : "watches"} archived`, {
-      action: { label: "Undo", onClick: () => setItems(before) },
+  const changeStatus = (status: Exclude<Status, "sold">, ids = [...selected], undo?: Map<string, Status>) =>
+    startTransition(async () => {
+      const before = undo ?? new Map(items.filter((w) => ids.includes(w.id)).map((w) => [w.id, w.status]));
+      const res = await setStatus(ids, status);
+      if (res?.error) return void toast.error(res.error);
+      setSelected(new Set());
+      if (undo) return void toast.success("Undone");
+      const sold = ids.filter((id) => before.get(id) === "sold").length;
+      toast.success(`${ids.length - sold} ${ids.length - sold === 1 ? "watch" : "watches"} marked ${status}`, {
+        description: sold ? `${sold} sold ${sold === 1 ? "watch was" : "watches were"} left as sold.` : undefined,
+        action: { label: "Undo", onClick: () => undoStatus(before) },
+      });
     });
+  const undoStatus = (before: Map<string, Status>) => {
+    for (const s of new Set(before.values())) {
+      if (s !== "sold") changeStatus(s, [...before].filter(([, v]) => v === s).map(([k]) => k), before);
+    }
   };
+
+  if (items.length === 0) {
+    return (
+      <div className="mx-auto max-w-6xl">
+        <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">Inventory</h1>
+        <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+          <h2 className="text-lg font-medium">No watches yet</h2>
+          <p className="mt-2 max-w-sm text-muted-foreground">Add your first watch with a few photos. It takes about a minute.</p>
+          {canEdit && (
+            <Button asChild className="mt-6 h-12 px-6 text-base">
+              <Link href="/inventory/new"><Plus /> Add your first watch</Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex items-end justify-between gap-4">
         <div className="flex items-baseline gap-3 lg:block">
           <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">Inventory</h1>
-          <p className="text-sm text-muted-foreground lg:mt-1">{items.filter((w) => w.status !== "archived").length} watches</p>
+          <p className="text-sm text-muted-foreground lg:mt-1">{(n => `${n} ${n === 1 ? "watch" : "watches"}`)(items.filter((w) => w.status !== "archived").length)}</p>
         </div>
-        <Button variant="outline" className="hidden sm:inline-flex" onClick={() => toast("CSV import and export are part of Milestone 3")}>
-          Import / export
-        </Button>
+        {canEdit && (
+          <Button asChild className="h-11 lg:h-9">
+            <Link href="/inventory/new"><Plus /> Add watch</Link>
+          </Button>
+        )}
       </div>
 
       <div className="mt-4 flex flex-col gap-3 lg:mt-6 lg:flex-row lg:items-center">
@@ -137,9 +173,16 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
       {selected.size > 0 && (
         <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-xl border bg-primary px-4 py-2 text-sm text-primary-foreground shadow-lg lg:sticky lg:inset-x-auto lg:top-16 lg:bottom-auto lg:mt-4 lg:rounded-lg lg:shadow-none">
           <span className="font-medium">{selected.size} selected</span>
-          <Button variant="secondary" className="ml-auto h-10 lg:h-8" onClick={() => toast("Bulk status change is part of Milestone 3")}>
-            Change status
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="secondary" className="ml-auto h-10 lg:h-8">Change status</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {bulkStatuses.map(([s, label]) => (
+                <DropdownMenuItem key={s} className="min-h-11" onSelect={() => changeStatus(s)}>{label}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="secondary" className="h-10 lg:h-8" onClick={() => setConfirmArchive(true)}>Archive</Button>
           <button type="button" aria-label="Clear selection" className="flex size-10 items-center justify-center" onClick={() => setSelected(new Set())}>
             <X className="size-4" />
@@ -169,12 +212,12 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                 className="absolute top-3 left-3 z-10 size-5 opacity-70 group-hover:opacity-100 checked:opacity-100"
               />
               <Link href={`/inventory/${w.id}`} className="block">
-                <WatchDial hex={w.dialHex} className="aspect-[4/3]" />
+                <WatchThumb src={w.thumb} alt={watchName(w)} className="aspect-[4/3] w-full" />
                 <div className="space-y-1 p-3">
                   <StatusBadge status={w.status} ownership={w.ownership} />
                   <div className="truncate text-sm font-medium">{watchName(w)}</div>
-                  <div className="truncate text-xs text-muted-foreground">{w.reference} · {w.year} · {w.boxPapers}</div>
-                  <div className="pt-1 text-sm font-semibold">{formatPeso(w.asking)}</div>
+                  <div className="truncate text-xs text-muted-foreground">{[w.reference, w.year, w.box_papers].filter(Boolean).join(" · ")}</div>
+                  <div className="pt-1 text-sm font-semibold">{price(w)}</div>
                 </div>
               </Link>
             </li>
@@ -189,7 +232,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                 <input type="checkbox" className="size-5" aria-label={`Select ${watchName(w)}`} checked={selected.has(w.id)} onChange={() => toggle(w.id)} />
               </label>
               <Link href={`/inventory/${w.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-4 active:bg-accent">
-                <WatchDial hex={w.dialHex} className="size-11 shrink-0 rounded-lg" />
+                <WatchThumb src={w.thumb} alt="" className="size-12 shrink-0 rounded-lg" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{watchName(w)}</div>
                   <div className="flex min-w-0 items-center gap-2">
@@ -197,7 +240,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="font-semibold">{formatPeso(w.asking)}</div>
+                  <div className="font-semibold">{price(w)}</div>
                   <div className={cn("text-xs text-muted-foreground", daysInStock(w) > 120 && "text-status-reserved")}>{daysInStock(w)}d in stock</div>
                 </div>
               </Link>
@@ -226,7 +269,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
             </thead>
             <tbody className="divide-y">
               {shown.map((w) => {
-                const base = w.ownership === "owned" ? w.costBasis : w.payout;
+                const base = w.ownership === "owned" ? costBasis(w) : w.consignor_payout_cents;
                 return (
                   <tr key={w.id} className="hover:bg-accent/60">
                     <td className="px-4 py-2.5">
@@ -234,7 +277,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                     </td>
                     <td className="px-2 py-2.5">
                       <Link href={`/inventory/${w.id}`} className="flex items-center gap-3">
-                        <WatchDial hex={w.dialHex} className="size-9 shrink-0 rounded-md" />
+                        <WatchThumb src={w.thumb} alt="" className="size-9 shrink-0 rounded-md" />
                         <div className="min-w-0">
                           <div className="truncate font-medium">{watchName(w)}</div>
                           <div className="truncate text-xs text-muted-foreground">{w.reference}</div>
@@ -243,10 +286,10 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                     </td>
                     <td className="px-2 py-2.5 whitespace-nowrap"><StatusBadge status={w.status} ownership={w.ownership} /></td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap text-muted-foreground">
-                      {w.ownership === "owned" ? formatPeso(w.costBasis) : `Payout ${formatPeso(w.payout)}`}
+                      {w.ownership === "owned" ? formatPeso(costBasis(w)) : `Payout ${formatPeso(w.consignor_payout_cents)}`}
                     </td>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap font-medium">{formatPeso(w.asking)}</td>
-                    <td className="px-2 py-2.5 text-right whitespace-nowrap">{formatPeso(w.asking - base)}</td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap font-medium">{price(w)}</td>
+                    <td className="px-2 py-2.5 text-right whitespace-nowrap">{w.asking_cents === null ? "–" : formatPeso(w.asking_cents - base)}</td>
                     <td className={cn("px-4 py-2.5 text-right", daysInStock(w) > 120 && "text-status-reserved")}>{daysInStock(w)}</td>
                   </tr>
                 );
@@ -262,13 +305,13 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Archive {selected.size} {selected.size === 1 ? "watch" : "watches"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {items.filter((w) => selected.has(w.id)).map(watchName).join(", ")} will be hidden from your stock and
-              totals. You can bring them back from the Archived filter.
+              {items.filter((w) => selected.has(w.id) && w.status !== "sold").map(watchName).join(", ")} will be hidden from
+              your stock and totals. You can bring them back from the Archived filter. Sold watches stay sold.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep</AlertDialogCancel>
-            <AlertDialogAction onClick={archiveSelected}>Archive</AlertDialogAction>
+            <AlertDialogAction onClick={() => changeStatus("archived")}>Archive</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

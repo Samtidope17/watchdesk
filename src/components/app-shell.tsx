@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { CalendarClock, LayoutDashboard, Menu, Moon, Plus, Receipt, Search, Sun, Wallet, Watch } from "lucide-react";
+import { CalendarClock, LayoutDashboard, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Wallet, Watch } from "lucide-react";
+import { signOut } from "@/app/(auth)/actions";
+import { Wordmark } from "@/components/wordmark";
 import { nav } from "@/components/nav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -15,38 +17,31 @@ import {
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut,
 } from "@/components/ui/command";
-import { watches, watchName } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 
 const isActive = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
-function Wordmark() {
-  return (
-    <Link href="/dashboard" className="font-display text-2xl leading-none tracking-tight">
-      Watch<span className="text-gold">desk</span>
-    </Link>
-  );
-}
+const comingSoon = (what: string) =>
+  toast(`${what} are coming soon`, { description: "The first beta covers inventory and sales." });
 
-const comingSoon = (what: string, milestone: number) =>
-  toast(`${what} is part of Milestone ${milestone}`, { description: "This prototype shows the design only." });
-
-function addActions(onSell: () => void) {
+function addActions(onSell: () => void, onAdd: () => void) {
   return [
-    { label: "Add watch", note: "New stock", icon: Watch, run: () => comingSoon("Add watch", 3) },
+    { label: "Add watch", note: "New stock", icon: Watch, run: onAdd },
     { label: "Record sale", note: "Sold a watch", icon: Receipt, run: onSell },
-    { label: "Reservation", note: "Deposit or layaway", icon: CalendarClock, run: () => comingSoon("Reservations", 4) },
-    { label: "Expense", note: "Shipping, service", icon: Wallet, run: () => comingSoon("Expenses", 4) },
+    { label: "Reservation", note: "Deposit or layaway", icon: CalendarClock, run: () => comingSoon("Reservations") },
+    { label: "Expense", note: "Shipping, service", icon: Wallet, run: () => comingSoon("Expenses") },
   ];
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+/** `shop` is the shop name, streamed in from the server. */
+export function AppShell({ children, shop }: { children: ReactNode; shop: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/inventory");
     toast("Pick the watch you sold", { description: "Then press Record sale on its page." });
   };
-  const actions = addActions(startSale);
+  const actions = addActions(startSale, () => router.push("/inventory/new"));
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
   return (
@@ -100,20 +95,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="border-t p-3">
           <div className="flex items-center gap-3 rounded-md px-2 py-1.5">
-            <div className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">SW</div>
-            <div className="min-w-0 text-sm">
-              <div className="truncate font-medium">Sample Watch Co.</div>
-              <div className="text-xs text-muted-foreground">Beta plan</div>
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="truncate font-medium">{shop}</div>
+              <div className="text-xs text-muted-foreground">Free beta</div>
             </div>
+            <form action={signOut}>
+              <Button type="submit" variant="ghost" size="icon" aria-label="Log out" title="Log out"><LogOut /></Button>
+            </form>
           </div>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b bg-muted px-4 py-1.5 text-center text-xs text-muted-foreground">
-          <span className="sm:hidden">Prototype · sample data, nothing is saved</span>
-          <span className="hidden sm:inline">Design prototype with sample data. Nothing you do here is saved.</span>
-        </div>
         {/* Top bar */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:px-8">
           <div className="lg:hidden">
@@ -125,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="ml-auto flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border whitespace-nowrap bg-card px-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:ml-0 lg:h-9 lg:w-80 lg:justify-start"
           >
             <Search className="size-4 shrink-0" />
-            <span className="hidden sm:inline">Search watches, contacts, actions</span>
+            <span className="hidden sm:inline">Search watches and pages</span>
             <kbd className="ml-auto hidden shrink-0 rounded border bg-muted px-1.5 font-sans text-[11px] lg:inline">Ctrl K</kbd>
             <span className="sr-only sm:hidden">Search</span>
           </button>
@@ -194,6 +187,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             ))}
           </div>
+          <div className="flex items-center justify-between border-t px-4 pt-4 pb-6">
+            <div className="min-w-0 text-sm">
+              <div className="truncate font-medium">{shop}</div>
+              <div className="text-xs text-muted-foreground">Free beta</div>
+            </div>
+            <form action={signOut}>
+              <Button type="submit" variant="outline" className="h-11"><LogOut /> Log out</Button>
+            </form>
+          </div>
         </SheetContent>
       </Sheet>
 
@@ -222,18 +224,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
 
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title="Search" description="Search watches, pages and actions">
-        <CommandInput placeholder="Brand, model, reference…" />
+        <CommandInput placeholder="Brand, model, reference…" value={search} onValueChange={setSearch} />
         <CommandList>
           <CommandEmpty>No matches. Try a brand or reference number.</CommandEmpty>
-          <CommandGroup heading="Watches">
-            {watches.map((w) => (
-              <CommandItem key={w.id} value={`${watchName(w)} ${w.reference}`} onSelect={() => go(`/inventory/${w.id}`)}>
-                <Watch />
-                <span>{watchName(w)}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{w.reference}</span>
+          {search.trim() && (
+            <CommandGroup heading="Watches">
+              <CommandItem value={`search ${search}`} onSelect={() => go(`/inventory?q=${encodeURIComponent(search.trim())}`)}>
+                <Search />
+                Search inventory for “{search.trim()}”
               </CommandItem>
-            ))}
-          </CommandGroup>
+            </CommandGroup>
+          )}
           <CommandGroup heading="Go to">
             {nav.map(({ href, label, icon: Icon }) => (
               <CommandItem key={href} value={`Go to ${label}`} onSelect={() => go(href)}>

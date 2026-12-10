@@ -19,7 +19,7 @@ export function TrendChart({ data }: { data: { month: string; sales: number; net
           tickLine={false}
           axisLine={false}
           width={48}
-          tickFormatter={(c: number) => `₱${(c / 100_000_000).toLocaleString("en-PH", { maximumFractionDigits: 1 })}M`}
+          tickFormatter={(c: number) => `₱${Intl.NumberFormat("en-PH", { notation: "compact", maximumFractionDigits: 1 }).format(c / 100)}`}
         />
         <ChartTooltip cursor={false} content={<ChartTooltipContent valueFormatter={formatPeso} />} />
         <Bar dataKey="sales" fill="var(--color-sales)" radius={[3, 3, 0, 0]} fillOpacity={0.85} />

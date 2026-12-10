@@ -1,6 +1,8 @@
 import { InventoryView } from "@/components/inventory-view";
-import { watches } from "@/lib/sample-data";
+import { listWatches } from "@/server/data";
+import { requireWorkspace } from "@/server/session";
 
-export default function InventoryPage() {
-  return <InventoryView initial={watches} />;
+export default async function InventoryPage() {
+  const [{ canEdit }, items] = await Promise.all([requireWorkspace(), listWatches()]);
+  return <InventoryView items={items} canEdit={canEdit} />;
 }

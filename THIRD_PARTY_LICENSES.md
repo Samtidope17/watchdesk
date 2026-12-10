@@ -6,6 +6,7 @@
 | tailwindcss | MIT | Styling |
 | clsx, tailwind-merge | MIT | Class name helper used by shadcn/ui |
 | vitest | MIT | Unit tests |
+| @supabase/supabase-js, @supabase/ssr | MIT | Database, login and photo storage client; session cookies for Next.js |
 | radix-ui | MIT | Accessible primitives behind shadcn/ui (dialogs, menus, focus handling) |
 | class-variance-authority | Apache-2.0 | Component variants in shadcn/ui |
 | lucide-react | ISC | Icons |

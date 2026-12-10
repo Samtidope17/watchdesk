@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Stand-in for watch photos in the prototype: a simple dial in the watch's dial colour. */
+/** Placeholder for a watch without photos: a simple dial drawing. */
 export function WatchDial({ hex, className }: { hex: string; className?: string }) {
   const light = parseInt(hex.slice(1, 3), 16) > 150;
   const mark = light ? "#1c1917" : "#e7e5e4";

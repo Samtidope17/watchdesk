@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,11 +8,11 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
+import { recordSale, type ActionResult } from "@/app/(app)/actions";
+import { pesoInput } from "@/components/watch-form";
 import { formatPeso, parsePesos, sum, type Centavos } from "@/lib/money";
-import { saleProfit, watchName, type Watch } from "@/lib/sample-data";
+import { costBasis, paymentMethods, saleProfit, todayIn, watchName, type Watch } from "@/lib/watch";
 import { cn } from "@/lib/utils";
-
-const toInput = (c: Centavos) => String(c / 100);
 
 function readPesos(v: string): Centavos | null {
   if (!v.trim()) return 0;
@@ -23,8 +23,8 @@ function readPesos(v: string): Centavos | null {
   }
 }
 
-function MoneyField({ id, label, value, onChange, error, hint }: {
-  id: string; label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string;
+function MoneyField({ id, name, label, value, onChange, error, hint }: {
+  id: string; name: string; label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string;
 }) {
   return (
     <div className="space-y-1.5">
@@ -33,12 +33,13 @@ function MoneyField({ id, label, value, onChange, error, hint }: {
         <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">₱</span>
         <Input
           id={id}
+          name={name}
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!error}
           aria-describedby={error || hint ? `${id}-msg` : undefined}
-          className="h-11 pl-7 lg:h-9"
+          className="h-12 pl-7 text-base lg:h-10"
         />
       </div>
       {(error || hint) && (
@@ -51,12 +52,20 @@ function MoneyField({ id, label, value, onChange, error, hint }: {
 export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?: Centavos }) {
   const [open, setOpen] = useState(false);
   const [buyer, setBuyer] = useState("");
-  const [price, setPrice] = useState(toInput(watch.asking));
+  const [price, setPrice] = useState(pesoInput(watch.asking_cents));
   const [shipping, setShipping] = useState("");
   const [fees, setFees] = useState("");
   const [tradeIn, setTradeIn] = useState("");
-  const [method, setMethod] = useState("Bank transfer");
   const [submitted, setSubmitted] = useState(false);
+  const [state, action, pending] = useActionState<ActionResult, FormData>(async (prev, fd) => {
+    const res = await recordSale(watch.id, prev, fd);
+    if (res?.id && !res.error) {
+      setOpen(false);
+      toast.success(`Sale of ${watchName(watch)} recorded`, { description: `${formatPeso(readPesos(String(fd.get("price"))) ?? 0)} from ${buyer.trim()}.` });
+    }
+    return res;
+  }, undefined);
+  const server = state?.fieldErrors ?? {};
 
   const priceC = readPesos(price);
   const shippingC = readPesos(shipping);
@@ -70,20 +79,16 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
     fees: feesC === null ? bad : undefined,
     tradeIn: tradeC === null ? bad : priceC !== null && tradeC !== null && tradeC > priceC ? "Trade-in credit can’t be more than the sale price." : undefined,
   };
+  // Server messages are shown but don't block: the next submit re-checks them.
   const valid = !Object.values(errors).some(Boolean) && priceC !== null && shippingC !== null && feesC !== null && tradeC !== null;
   const saleCosts = valid ? sum([shippingC, feesC]) : 0;
   const profit = valid ? saleProfit(watch, priceC, saleCosts) : null;
   const toCollect = valid ? priceC - tradeC - deposit : null;
-  const belowMin = priceC !== null && priceC > 0 && priceC < watch.minPrice;
+  const belowMin = priceC !== null && priceC > 0 && watch.min_price_cents !== null && priceC < watch.min_price_cents;
 
   const submit = (e: React.FormEvent) => {
-    e.preventDefault();
     setSubmitted(true);
-    if (!buyer.trim() || !valid) return;
-    setOpen(false);
-    toast.success(`Sale of ${watchName(watch)} recorded`, {
-      description: `${formatPeso(priceC)} from ${buyer.trim()}. Prototype only: nothing was saved.`,
-    });
+    if (!buyer.trim() || !valid) e.preventDefault();
   };
 
   return (
@@ -92,41 +97,62 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
         <Button size="lg" className="h-12 w-full text-base sm:w-auto lg:h-10 lg:text-sm">Record sale</Button>
       </SheetTrigger>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">
-        <form onSubmit={submit} noValidate className="flex min-h-full flex-col">
+        <form action={action} onSubmit={submit} noValidate className="flex min-h-full flex-col">
           <SheetHeader className="border-b">
             <SheetTitle>Record sale</SheetTitle>
-            <SheetDescription>{watchName(watch)} · {watch.reference}</SheetDescription>
+            <SheetDescription>{[watchName(watch), watch.reference].filter(Boolean).join(" · ")}</SheetDescription>
           </SheetHeader>
 
           <div className="space-y-4 p-4">
+            {state?.error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{state.error}</p>}
             <div className="space-y-1.5">
               <Label htmlFor="buyer">Buyer</Label>
-              <Input id="buyer" value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Name or search contacts" className="h-11 lg:h-9" autoComplete="off" aria-invalid={!!errors.buyer} aria-describedby={errors.buyer ? "buyer-msg" : undefined} />
+              <Input id="buyer" name="buyer" value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Buyer’s name" className="h-12 text-base lg:h-10" autoComplete="off" autoCapitalize="words" aria-invalid={!!errors.buyer} aria-describedby={errors.buyer ? "buyer-msg" : undefined} />
               {errors.buyer && <p id="buyer-msg" className="text-xs text-destructive">{errors.buyer}</p>}
             </div>
             <MoneyField
-              id="price" label="Sale price" value={price} onChange={setPrice} error={errors.price}
-              hint={belowMin ? `Below your minimum price of ${formatPeso(watch.minPrice)}.` : undefined}
+              id="price" name="price" label="Sale price" value={price} onChange={setPrice} error={errors.price}
+              hint={belowMin ? `Below your lowest price of ${formatPeso(watch.min_price_cents ?? 0)}.` : undefined}
             />
             <div className="grid grid-cols-2 gap-3">
-              <MoneyField id="shipping" label="Shipping" value={shipping} onChange={setShipping} error={errors.shipping} />
-              <MoneyField id="fees" label="Fees" value={fees} onChange={setFees} error={errors.fees} />
+              <MoneyField id="shipping" name="shipping" label="Shipping" value={shipping} onChange={setShipping} error={errors.shipping} />
+              <MoneyField id="fees" name="fees" label="Fees" value={fees} onChange={setFees} error={errors.fees} />
             </div>
-            <MoneyField id="tradein" label="Trade-in credit (optional)" value={tradeIn} onChange={setTradeIn} error={errors.tradeIn} />
-            <div className="space-y-1.5">
-              <Label htmlFor="method">Payment method</Label>
-              <select id="method" value={method} onChange={(e) => setMethod(e.target.value)} className="h-11 w-full rounded-md border bg-transparent px-2 text-base lg:h-9 lg:text-sm">
-                {["Bank transfer", "Cash", "GCash", "Card"].map((m) => <option key={m}>{m}</option>)}
-              </select>
+            <MoneyField id="tradein" name="trade_in" label="Trade-in credit (optional)" value={tradeIn} onChange={setTradeIn} error={errors.tradeIn} />
+            {tradeC ? (
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <Input name="trade_in_brand" aria-label="Trade-in brand" placeholder="Trade-in brand" className="h-12 text-base lg:h-10" aria-invalid={!!server.trade_in_brand} />
+                  <Input name="trade_in_model" aria-label="Trade-in model" placeholder="Model" className="h-12 text-base lg:h-10" aria-invalid={!!server.trade_in_brand} />
+                </div>
+                <p className={cn("text-xs", server.trade_in_brand ? "text-destructive" : "text-muted-foreground")}>
+                  {server.trade_in_brand ?? `The trade-in goes into your stock with a cost of ${formatPeso(tradeC)}.`}
+                </p>
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="method">Paid by</Label>
+                <select id="method" name="method" defaultValue="Bank transfer" className="h-12 w-full rounded-md border border-input bg-card px-2 text-base lg:h-10 lg:text-sm">
+                  {paymentMethods.map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sold_on">Date sold</Label>
+                <Input id="sold_on" name="sold_on" type="date" defaultValue={todayIn("Asia/Manila")} className="h-12 text-base lg:h-10" aria-invalid={!!server.sold_on} />
+              </div>
             </div>
           </div>
 
           <div className="mx-4 mb-4 rounded-lg border bg-muted/50 p-4 text-sm">
             <dl className="space-y-1.5">
               {watch.ownership === "owned" ? (
-                <Row label="Your cost" value={formatPeso(watch.costBasis)} />
+                <Row label="Your cost" value={formatPeso(costBasis(watch))} />
               ) : (
-                <Row label="Consignor payout" value={formatPeso(watch.payout)} />
+                <>
+                  <Row label="Consignor payout" value={formatPeso(watch.consignor_payout_cents)} />
+                  {watch.other_costs_cents > 0 && <Row label="Extra costs" value={formatPeso(watch.other_costs_cents)} />}
+                </>
               )}
               <Row label="Shipping and fees" value={formatPeso(saleCosts)} />
               {deposit > 0 && <Row label="Deposit already paid" value={formatPeso(deposit)} />}
@@ -144,7 +170,7 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
             </div>
             <div className="flex gap-2">
             <Button type="button" variant="outline" className="h-12 flex-1 lg:h-9" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" className="h-12 flex-1 lg:h-9">Record sale</Button>
+            <Button type="submit" disabled={pending} className="h-12 flex-1 lg:h-9">{pending ? "Saving…" : "Record sale"}</Button>
             </div>
           </SheetFooter>
         </form>
