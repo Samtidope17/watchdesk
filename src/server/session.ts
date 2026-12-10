@@ -7,8 +7,10 @@ export type Role = "owner" | "admin" | "staff" | "viewer";
 /** The signed-in user and their shop. Redirects to login, or to shop setup if they have none yet. */
 export const getSession = cache(async () => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  // getClaims checks the signed token locally instead of a round trip to Supabase Auth on every page.
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) redirect("/login");
+  const user = { id: data.claims.sub, email: data.claims.email };
   const { data: member } = await supabase
     .from("workspace_members")
     .select("role, workspace:workspaces(id, name, time_zone, plan)")
