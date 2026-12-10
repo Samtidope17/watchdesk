@@ -31,15 +31,15 @@ export default async function WatchPage({ params }: PageProps<"/inventory/[id]">
   ];
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <Link href="/inventory" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <div className="mx-auto max-w-5xl pb-20 lg:pb-0">
+      <Link href="/inventory" className="-ml-1 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Inventory
       </Link>
 
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_1.1fr] lg:gap-10">
         <div>
-          <WatchDial hex={w.dialHex} className="rounded-xl border" />
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          <WatchDial hex={w.dialHex} className="aspect-[3/2] rounded-xl border sm:aspect-square" />
+          <div className="mt-3 hidden grid-cols-4 gap-2 sm:grid">
             {[0, 1, 2, 3].map((i) => (
               <WatchDial key={i} hex={w.dialHex} className={i === 0 ? "rounded-md ring-2 ring-gold" : "rounded-md opacity-70"} />
             ))}
@@ -49,7 +49,7 @@ export default async function WatchPage({ params }: PageProps<"/inventory/[id]">
         <div>
           <StatusBadge status={w.status} ownership={w.ownership} />
           <p className="mt-3 text-sm text-muted-foreground">{w.brand}</p>
-          <h1 className="font-display text-3xl tracking-tight lg:text-4xl">{w.model}</h1>
+          <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">{w.model}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{w.reference}</p>
 
           <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
@@ -82,7 +82,15 @@ export default async function WatchPage({ params }: PageProps<"/inventory/[id]">
                 <span className="font-medium text-gold">{formatPeso(saleProfit(w, sale.price, sale.saleCosts))}</span>.
               </div>
             ) : w.status === "archived" || w.status === "incoming" ? null : (
-              <RecordSaleSheet watch={w} deposit={deposit} />
+              <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
+                <div className="lg:hidden">
+                  <div className="text-xs text-muted-foreground">{deposit ? "Balance" : "Asking"}</div>
+                  <div className="font-semibold">{formatPeso(w.asking - deposit)}</div>
+                </div>
+                <div className="flex-1 lg:flex-none">
+                  <RecordSaleSheet watch={w} deposit={deposit} />
+                </div>
+              </div>
             )}
           </div>
 

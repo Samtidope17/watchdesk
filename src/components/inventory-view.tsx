@@ -40,7 +40,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
-  const [view, setView] = useState<"grid" | "table">("grid");
+  const [view, setView] = useState<"grid" | "table">("table");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmArchive, setConfirmArchive] = useState(false);
 
@@ -69,27 +69,44 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl tracking-tight lg:text-4xl">Inventory</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{items.filter((w) => w.status !== "archived").length} watches</p>
+        <div className="flex items-baseline gap-3 lg:block">
+          <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">Inventory</h1>
+          <p className="text-sm text-muted-foreground lg:mt-1">{items.filter((w) => w.status !== "archived").length} watches</p>
         </div>
         <Button variant="outline" className="hidden sm:inline-flex" onClick={() => toast("CSV import and export are part of Milestone 3")}>
           Import / export
         </Button>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search brand, model, reference"
-            aria-label="Search inventory"
-            className="pl-9"
-          />
+      <div className="mt-4 flex flex-col gap-3 lg:mt-6 lg:flex-row lg:items-center">
+        <div className="flex gap-2 lg:contents">
+          <div className="relative flex-1 lg:w-72 lg:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Brand, model, reference"
+              aria-label="Search inventory"
+              className="h-11 pl-9 lg:h-9"
+            />
+          </div>
+          <div className="flex shrink-0 rounded-md border bg-card p-0.5 lg:order-last" role="group" aria-label="View">
+            {(["table", "grid"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                aria-label={v === "grid" ? "Photo view" : "List view"}
+                onClick={() => setView(v)}
+                className={cn("flex size-10 items-center justify-center rounded-sm text-muted-foreground lg:size-8", view === v && "bg-accent text-foreground")}
+              >
+                {v === "grid" ? <LayoutGrid className="size-4" /> : <List className="size-4" />}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="Filter by status">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-1 lg:px-0 lg:pb-0" role="group" aria-label="Filter by status">
           {filters.map((f) => (
             <button
               key={f}
@@ -97,57 +114,41 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
               className={cn(
-                "h-8 shrink-0 rounded-full border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground",
+                "h-10 shrink-0 rounded-full border bg-card px-4 text-sm text-muted-foreground transition-colors hover:text-foreground lg:h-8 lg:px-3 lg:text-xs",
                 filter === f && "border-foreground bg-primary text-primary-foreground hover:text-primary-foreground",
               )}
             >
               {f}
             </button>
           ))}
-        </div>
-        <div className="flex items-center gap-2 lg:ml-auto">
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
             aria-label="Sort"
-            className="h-9 flex-1 rounded-md border bg-card px-2 text-sm lg:flex-none"
+            className="order-first h-10 shrink-0 rounded-full border bg-card px-3 text-sm lg:order-last lg:ml-auto lg:h-8 lg:text-xs"
           >
             {Object.entries(sorts).map(([k, s]) => (
               <option key={k} value={k}>{s.label}</option>
             ))}
           </select>
-          <div className="flex rounded-md border bg-card p-0.5" role="group" aria-label="View">
-            {(["grid", "table"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                aria-label={v === "grid" ? "Grid view" : "Table view"}
-                onClick={() => setView(v)}
-                className={cn("flex size-8 items-center justify-center rounded-sm text-muted-foreground", view === v && "bg-accent text-foreground")}
-              >
-                {v === "grid" ? <LayoutGrid className="size-4" /> : <List className="size-4" />}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
       {selected.size > 0 && (
-        <div className="sticky top-16 z-20 mt-4 flex items-center gap-3 rounded-lg border bg-primary px-4 py-2 text-sm text-primary-foreground">
+        <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-xl border bg-primary px-4 py-2 text-sm text-primary-foreground shadow-lg lg:sticky lg:inset-x-auto lg:top-16 lg:bottom-auto lg:mt-4 lg:rounded-lg lg:shadow-none">
           <span className="font-medium">{selected.size} selected</span>
-          <Button size="sm" variant="secondary" className="ml-auto" onClick={() => toast("Bulk status change is part of Milestone 3")}>
+          <Button variant="secondary" className="ml-auto h-10 lg:h-8" onClick={() => toast("Bulk status change is part of Milestone 3")}>
             Change status
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setConfirmArchive(true)}>Archive</Button>
-          <button type="button" aria-label="Clear selection" onClick={() => setSelected(new Set())}>
+          <Button variant="secondary" className="h-10 lg:h-8" onClick={() => setConfirmArchive(true)}>Archive</Button>
+          <button type="button" aria-label="Clear selection" className="flex size-10 items-center justify-center" onClick={() => setSelected(new Set())}>
             <X className="size-4" />
           </button>
         </div>
       )}
 
       {shown.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
+        <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-16 text-center">
           <h2 className="font-medium">No watches match</h2>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">
             Nothing in {filter === "All" ? "your stock" : filter.toLowerCase()} matches “{query}”. Try a reference number or a different filter.
@@ -157,7 +158,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
           </Button>
         </div>
       ) : view === "grid" ? (
-        <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {shown.map((w) => (
             <li key={w.id} className="group relative overflow-hidden rounded-xl border bg-card">
               <input
@@ -165,7 +166,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
                 aria-label={`Select ${watchName(w)}`}
                 checked={selected.has(w.id)}
                 onChange={() => toggle(w.id)}
-                className="absolute top-3 left-3 z-10 size-4 accent-current opacity-60 group-hover:opacity-100 checked:opacity-100"
+                className="absolute top-3 left-3 z-10 size-5 opacity-70 group-hover:opacity-100 checked:opacity-100"
               />
               <Link href={`/inventory/${w.id}`} className="block">
                 <WatchDial hex={w.dialHex} className="aspect-[4/3]" />
@@ -180,7 +181,30 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
           ))}
         </ul>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
+        <>
+        <ul className="mt-4 divide-y rounded-xl border bg-card md:hidden">
+          {shown.map((w) => (
+            <li key={w.id} className={cn("flex items-center", selected.has(w.id) && "bg-accent")}>
+              <label className="flex size-12 shrink-0 items-center justify-center">
+                <input type="checkbox" className="size-5" aria-label={`Select ${watchName(w)}`} checked={selected.has(w.id)} onChange={() => toggle(w.id)} />
+              </label>
+              <Link href={`/inventory/${w.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-4 active:bg-accent">
+                <WatchDial hex={w.dialHex} className="size-11 shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{watchName(w)}</div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <StatusBadge status={w.status} ownership={w.ownership} />
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="font-semibold">{formatPeso(w.asking)}</div>
+                  <div className={cn("text-xs text-muted-foreground", daysInStock(w) > 120 && "text-status-reserved")}>{daysInStock(w)}d in stock</div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-6 hidden overflow-x-auto rounded-xl border bg-card md:block">
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>
@@ -230,6 +254,7 @@ export function InventoryView({ initial }: { initial: Watch[] }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, Truck } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ChevronRight, Truck } from "lucide-react";
 import { TrendChart } from "@/components/trend-chart";
 import { StatusBadge } from "@/components/status-badge";
 import { formatPeso } from "@/lib/money";
@@ -19,27 +19,53 @@ const statusFill: Record<Status, string> = {
 
 function Stat({ label, value, note, emphasis }: { label: string; value: string; note?: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-xl border bg-card p-4 lg:p-5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("mt-2 text-xl font-semibold tracking-tight lg:text-2xl", emphasis && "text-gold")}>{value}</div>
-      {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
+    <div className="rounded-xl border bg-card p-3 lg:p-5">
+      <div className="text-sm text-muted-foreground lg:text-xs">{label}</div>
+      <div className={cn("mt-1 text-xl font-semibold tracking-tight lg:mt-2 lg:text-2xl", emphasis && "text-gold")}>{value}</div>
+      {note && <div className="mt-1 hidden text-xs text-muted-foreground sm:block">{note}</div>}
     </div>
   );
 }
 
 export default function DashboardPage() {
   const f = dashboardFigures(watches, sales, operatingExpensesThisMonth);
+  const alerts = [
+    { href: "/inventory/w2", icon: CalendarClock, tone: "text-status-reserved", title: "Omega Speedmaster reservation", note: `Expires in 2 days · ${formatPeso(22500000)} balance due` },
+    { href: "/inventory/w6", icon: Truck, tone: "text-status-incoming", title: "Rolex Datejust 41 arriving", note: "Expected 12 Dec · paid in full" },
+    { href: "/inventory/w7", icon: CalendarClock, tone: "text-status-reserved", title: "Aquanaut layaway payment", note: `Due 15 Dec · ${formatPeso(50000000)}` },
+  ];
+  const attention = (
+    <>
+      <h2 className="text-sm font-medium">Needs attention</h2>
+      <ul className="mt-2 -mx-2 text-sm">
+        {alerts.map(({ href, icon: Icon, tone, title, note }) => (
+          <li key={href}>
+            <Link href={href} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent active:bg-accent">
+              <Icon className={cn("size-5 shrink-0", tone)} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-muted-foreground">{note}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
   const counts = statusOrder.map((s) => ({ s, n: watches.filter((w) => w.status === s).length }));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">Dashboard</p>
-          <h1 className="font-display text-3xl tracking-tight lg:text-4xl">December at a glance</h1>
+          <p className="hidden text-sm text-muted-foreground sm:block">Dashboard</p>
+          <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">December at a glance</h1>
         </div>
         <span className="hidden text-xs text-muted-foreground sm:block">1–10 Dec 2026 · Manila time</span>
       </div>
+
+      <section aria-label="Needs attention" className="rounded-xl border bg-card p-4 lg:hidden">{attention}</section>
 
       <section aria-label="This month" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Net profit" value={formatPeso(f.netProfit)} note="After all expenses" emphasis />
@@ -48,7 +74,16 @@ export default function DashboardPage() {
         <Stat label="Inventory value" value={formatPeso(f.inventoryValue)} note={`Cost ${formatPeso(f.inventoryCost)}`} />
       </section>
 
-      <section aria-label="Stock" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Stock" className="grid grid-cols-4 divide-x rounded-xl border bg-card py-3 text-center lg:hidden">
+        {[["In stock", f.inventoryUnits], ["Reserved", f.reserved], ["Incoming", f.incomingUnits], ["Consigned", f.consignedUnits]].map(([l, n]) => (
+          <div key={l}>
+            <div className="text-xl font-semibold">{n}</div>
+            <div className="text-xs text-muted-foreground">{l}</div>
+          </div>
+        ))}
+      </section>
+
+      <section aria-label="Stock" className="hidden grid-cols-4 gap-3 lg:grid">
         <Stat label="In stock (owned)" value={String(f.inventoryUnits)} note="Available and reserved" />
         <Stat label="Reserved" value={String(f.reserved)} note="Deposits are not sales yet" />
         <Stat label="Incoming" value={String(f.incomingUnits)} note={`${formatPeso(f.incomingCost)} committed`} />
@@ -70,32 +105,9 @@ export default function DashboardPage() {
         </section>
 
         <section className="rounded-xl border bg-card p-4 lg:p-5">
-          <h2 className="text-sm font-medium">Needs attention</h2>
-          <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex gap-3">
-              <CalendarClock className="mt-0.5 size-4 shrink-0 text-status-reserved" />
-              <div>
-                <Link href="/inventory/w2" className="font-medium hover:underline">Omega Speedmaster reservation</Link>
-                <p className="text-muted-foreground">Expires in 2 days · {formatPeso(22500000)} balance due</p>
-              </div>
-            </li>
-            <li className="flex gap-3">
-              <Truck className="mt-0.5 size-4 shrink-0 text-status-incoming" />
-              <div>
-                <Link href="/inventory/w6" className="font-medium hover:underline">Rolex Datejust 41 arriving</Link>
-                <p className="text-muted-foreground">Expected 12 Dec · paid in full</p>
-              </div>
-            </li>
-            <li className="flex gap-3">
-              <CalendarClock className="mt-0.5 size-4 shrink-0 text-status-reserved" />
-              <div>
-                <Link href="/inventory/w7" className="font-medium hover:underline">Aquanaut layaway payment</Link>
-                <p className="text-muted-foreground">Due 15 Dec · {formatPeso(50000000)}</p>
-              </div>
-            </li>
-          </ul>
+          <div className="hidden lg:block">{attention}</div>
 
-          <h2 className="mt-6 text-sm font-medium">Stock by status</h2>
+          <h2 className="text-sm font-medium lg:mt-6">Stock by status</h2>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={counts.map((c) => `${c.n} ${c.s}`).join(", ")}>
             {counts.map(({ s, n }) => (
               <div key={s} className={statusFill[s]} style={{ width: `${(n / watches.length) * 100}%` }} />
@@ -124,7 +136,7 @@ export default function DashboardPage() {
             const w = getWatch(s.watchId)!;
             return (
               <li key={s.id}>
-                <Link href={`/inventory/${w.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-accent lg:px-5">
+                <Link href={`/inventory/${w.id}`} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-accent active:bg-accent lg:px-5">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{watchName(w)}</div>
                     <div className="truncate text-xs text-muted-foreground">

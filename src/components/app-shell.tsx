@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { LayoutDashboard, Menu, Moon, Plus, Receipt, Search, Sun, Watch } from "lucide-react";
+import { CalendarClock, LayoutDashboard, Menu, Moon, Plus, Receipt, Search, Sun, Wallet, Watch } from "lucide-react";
 import { nav } from "@/components/nav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -31,18 +31,13 @@ function Wordmark() {
 const comingSoon = (what: string, milestone: number) =>
   toast(`${what} is part of Milestone ${milestone}`, { description: "This prototype shows the design only." });
 
-function AddMenu({ children, onSell }: { children: React.ReactNode; onSell: () => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onSelect={() => comingSoon("Add watch", 3)}>Add watch</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSell}>Record sale</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => comingSoon("Reservations", 4)}>New reservation</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => comingSoon("Expenses", 4)}>Add expense</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function addActions(onSell: () => void) {
+  return [
+    { label: "Add watch", note: "New stock", icon: Watch, run: () => comingSoon("Add watch", 3) },
+    { label: "Record sale", note: "Sold a watch", icon: Receipt, run: onSell },
+    { label: "Reservation", note: "Deposit or layaway", icon: CalendarClock, run: () => comingSoon("Reservations", 4) },
+    { label: "Expense", note: "Shipping, service", icon: Wallet, run: () => comingSoon("Expenses", 4) },
+  ];
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -51,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,6 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/inventory");
     toast("Pick the watch you sold", { description: "Then press Record sale on its page." });
   };
+  const actions = addActions(startSale);
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
   return (
@@ -125,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="ml-auto flex h-9 items-center gap-2 rounded-md border whitespace-nowrap bg-card px-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:ml-0 lg:w-80"
+            className="ml-auto flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border whitespace-nowrap bg-card px-3 text-sm text-muted-foreground transition-colors hover:text-foreground lg:ml-0 lg:h-9 lg:w-80 lg:justify-start"
           >
             <Search className="size-4 shrink-0" />
             <span className="hidden sm:inline">Search watches, contacts, actions</span>
@@ -133,19 +130,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="sr-only sm:hidden">Search</span>
           </button>
           <div className="flex items-center gap-2 lg:ml-auto">
-            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Switch light or dark mode">
+            <Button variant="ghost" size="icon" className="size-11 lg:size-9" onClick={toggleTheme} aria-label="Switch light or dark mode">
               <Sun className="hidden dark:block" />
               <Moon className="dark:hidden" />
             </Button>
-            <AddMenu onSell={startSale}>
-              <Button className="hidden lg:inline-flex">
-                <Plus /> New
-              </Button>
-            </AddMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button className="hidden lg:inline-flex">
+                  <Plus /> New
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {actions.map((a) => (
+                  <DropdownMenuItem key={a.label} onSelect={a.run}>
+                    <a.icon /> {a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-6 pb-28 lg:px-8 lg:pb-12">{children}</main>
+        <main className="flex-1 px-4 pt-4 pb-28 lg:px-8 lg:pt-6 lg:pb-12">{children}</main>
       </div>
 
       {/* Mobile bottom bar */}
@@ -154,17 +160,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <MobileTab href="/dashboard" label="Home" icon={LayoutDashboard} active={isActive(path, "/dashboard")} />
           <MobileTab href="/inventory" label="Inventory" icon={Watch} active={isActive(path, "/inventory")} />
           <div className="flex items-center justify-center">
-            <AddMenu onSell={startSale}>
-              <button type="button" aria-label="Add" className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-gold/60 ring-offset-2 ring-offset-card">
-                <Plus className="size-5" />
+            <button type="button" aria-label="Add" onClick={() => setAddOpen(true)} className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-gold/60 ring-offset-2 ring-offset-card">
+                <Plus className="size-6" />
               </button>
-            </AddMenu>
           </div>
           <MobileTab href="/sales" label="Sales" icon={Receipt} active={isActive(path, "/sales")} />
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground"
+            className="flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground"
           >
             <Menu className="size-5" />
             More
@@ -183,10 +187,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={href}
                 type="button"
                 onClick={() => go(href)}
-                className="flex flex-col items-center gap-2 rounded-lg border bg-card px-2 py-4 text-xs"
+                className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border bg-card px-2 py-4 text-sm active:bg-accent"
               >
                 <Icon className="size-5 text-muted-foreground" />
                 {label}
+              </button>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={addOpen} onOpenChange={setAddOpen}>
+        <SheetContent side="bottom" className="rounded-t-xl pb-[env(safe-area-inset-bottom)]">
+          <SheetHeader>
+            <SheetTitle>Add</SheetTitle>
+          </SheetHeader>
+          <div className="grid grid-cols-2 gap-3 px-4 pb-6">
+            {actions.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={() => { setAddOpen(false); a.run(); }}
+                className="flex min-h-24 flex-col items-start justify-between gap-3 rounded-xl border bg-card p-4 text-left active:bg-accent"
+              >
+                <a.icon className="size-6 text-gold" />
+                <span>
+                  <span className="block text-base font-medium">{a.label}</span>
+                  <span className="block text-sm text-muted-foreground">{a.note}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -232,7 +260,7 @@ function MobileTab({ href, label, icon: Icon, active }: { href: string; label: s
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn("flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground", active && "text-foreground")}
+      className={cn("flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground", active && "text-foreground")}
     >
       <Icon className={cn("size-5", active && "text-gold")} />
       {label}

@@ -38,7 +38,7 @@ function MoneyField({ id, label, value, onChange, error, hint }: {
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!error}
           aria-describedby={error || hint ? `${id}-msg` : undefined}
-          className="pl-7"
+          className="h-11 pl-7 lg:h-9"
         />
       </div>
       {(error || hint) && (
@@ -89,7 +89,7 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button size="lg" className="w-full sm:w-auto">Record sale</Button>
+        <Button size="lg" className="h-12 w-full text-base sm:w-auto lg:h-10 lg:text-sm">Record sale</Button>
       </SheetTrigger>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-md">
         <form onSubmit={submit} noValidate className="flex min-h-full flex-col">
@@ -101,7 +101,7 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
           <div className="space-y-4 p-4">
             <div className="space-y-1.5">
               <Label htmlFor="buyer">Buyer</Label>
-              <Input id="buyer" value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Name or search contacts" aria-invalid={!!errors.buyer} aria-describedby={errors.buyer ? "buyer-msg" : undefined} />
+              <Input id="buyer" value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="Name or search contacts" className="h-11 lg:h-9" autoComplete="off" aria-invalid={!!errors.buyer} aria-describedby={errors.buyer ? "buyer-msg" : undefined} />
               {errors.buyer && <p id="buyer-msg" className="text-xs text-destructive">{errors.buyer}</p>}
             </div>
             <MoneyField
@@ -115,13 +115,13 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
             <MoneyField id="tradein" label="Trade-in credit (optional)" value={tradeIn} onChange={setTradeIn} error={errors.tradeIn} />
             <div className="space-y-1.5">
               <Label htmlFor="method">Payment method</Label>
-              <select id="method" value={method} onChange={(e) => setMethod(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm">
+              <select id="method" value={method} onChange={(e) => setMethod(e.target.value)} className="h-11 w-full rounded-md border bg-transparent px-2 text-base lg:h-9 lg:text-sm">
                 {["Bank transfer", "Cash", "GCash", "Card"].map((m) => <option key={m}>{m}</option>)}
               </select>
             </div>
           </div>
 
-          <div className="mx-4 rounded-lg border bg-muted/50 p-4 text-sm">
+          <div className="mx-4 mb-4 rounded-lg border bg-muted/50 p-4 text-sm">
             <dl className="space-y-1.5">
               {watch.ownership === "owned" ? (
                 <Row label="Your cost" value={formatPeso(watch.costBasis)} />
@@ -133,17 +133,19 @@ export function RecordSaleSheet({ watch, deposit = 0 }: { watch: Watch; deposit?
               {tradeC ? <Row label="Trade-in credit" value={formatPeso(tradeC)} /> : null}
               <Row label="To collect now" value={toCollect === null ? "–" : formatPeso(toCollect)} />
             </dl>
-            <div className="mt-3 flex items-baseline justify-between border-t pt-3">
+          </div>
+
+          <SheetFooter className="sticky bottom-0 mt-auto border-t bg-background pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-baseline justify-between">
               <span className="font-medium">{watch.ownership === "owned" ? "Profit" : "Your commission, after costs"}</span>
               <span className={cn("text-2xl font-semibold tracking-tight", profit !== null && profit < 0 ? "text-destructive" : "text-gold")}>
                 {profit === null ? "–" : formatPeso(profit)}
               </span>
             </div>
-          </div>
-
-          <SheetFooter className="mt-auto flex-row border-t">
-            <Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" className="flex-1">Record sale</Button>
+            <div className="flex gap-2">
+            <Button type="button" variant="outline" className="h-12 flex-1 lg:h-9" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" className="h-12 flex-1 lg:h-9">Record sale</Button>
+            </div>
           </SheetFooter>
         </form>
       </SheetContent>
