@@ -6,8 +6,8 @@ Approved architecture: https://claude.ai/artifact/AwESzBmDpdanXNoUEeX1iP (approv
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 0 | Foundations: repo, docs, CI, design tokens, money helpers | In progress |
-| 1 | Design prototype: dashboard, inventory, record sale (needs Franklin's approval) | Not started |
+| 0 | Foundations: repo, docs, CI, design tokens, money helpers | Done |
+| 1 | Design prototype: dashboard, inventory, record sale (needs Franklin's approval) | Built, awaiting Franklin's approval |
 | 2 | Accounts and security: auth, workspaces, roles, RLS, plan entitlements, cross-tenant tests | Not started |
 | 3 | Inventory and contacts: watches, photos, catalog, CSV import/export | Not started |
 | 4 | Transactions: reservations and layaway, sales and trade-ins, payments, consignment, incoming, expenses | Not started |
@@ -23,5 +23,7 @@ After 4: one-time import from a Circa OS backup JSON file.
 - PHP currency. Trade-ins and layaway are in the MVP. Dealer network (WTB board) is post-beta.
 
 ## Known issues
-- ui.shadcn.com is blocked from the build environment, so shadcn/ui components have not been added yet. Needed before Milestone 1.
+- The prototype uses sample data in `src/lib/sample-data.ts` and placeholder dial drawings instead of photos. Both go away in Milestone 3.
+- Inventory table is a plain table for now; TanStack Table is added in Milestone 3 with real sorting, column choice and pagination.
+- No shared preview link yet: a private Vercel preview needs Franklin's go-ahead. Review uses screenshots and a walkthrough video.
 - No Supabase project yet. Franklin creates a free one at Milestone 2.

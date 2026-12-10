@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* WATCHDESK design tokens. Names follow shadcn/ui so its components pick them up. See DESIGN_SYSTEM.md. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -19,6 +20,12 @@
   --primary: #0c0a09;
   --primary-foreground: #fafaf9;
   --ring: #a8894f;
+  --secondary: #f5f5f4;
+  --secondary-foreground: #0c0a09;
+  --accent: #f5f5f4; /* shadcn hover surface; brand gold is --accent-gold */
+  --accent-foreground: #0c0a09;
+  --chart-1: #d6d3d1;
+  --chart-2: #a8894f;
   --destructive: #b42318;
   --status-available: #2f7d4f;
   --status-reserved: #a16207;
@@ -43,6 +50,12 @@
   --primary: #fafaf9;
   --primary-foreground: #0b0b0c;
   --ring: #c9ae7c;
+  --secondary: #1c1c1f;
+  --secondary-foreground: #fafaf9;
+  --accent: #1c1c1f;
+  --accent-foreground: #fafaf9;
+  --chart-1: #3f3f46;
+  --chart-2: #c9ae7c;
   --destructive: #f97066;
   --status-available: #6fcf97;
   --status-reserved: #f2c46d;
@@ -64,6 +77,12 @@
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-gold: var(--accent-gold);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
@@ -88,6 +107,9 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     font-feature-settings: "tnum" 1; /* aligned digits for prices */
+  }
+  input[type="checkbox"] {
+    accent-color: var(--foreground);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
