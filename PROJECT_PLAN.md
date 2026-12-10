@@ -7,7 +7,7 @@ Approved architecture: https://claude.ai/artifact/AwESzBmDpdanXNoUEeX1iP (approv
 | # | Milestone | Status |
 | --- | --- | --- |
 | 0 | Foundations: repo, docs, CI, design tokens, money helpers | Done |
-| 1 | Design prototype: dashboard, inventory, record sale (needs Franklin's approval) | Built, awaiting Franklin's approval |
+| 1 | Design prototype: dashboard, inventory, record sale (needs Franklin's approval) | Done, approved by Franklin 2026-12-10 |
 | 2 | Accounts and security: auth, workspaces, roles, RLS, plan entitlements, cross-tenant tests | Not started |
 | 3 | Inventory and contacts: watches, photos, catalog, CSV import/export | Not started |
 | 4 | Transactions: reservations and layaway, sales and trade-ins, payments, consignment, incoming, expenses | Not started |
