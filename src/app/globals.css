@@ -1,26 +1,99 @@
 @import "tailwindcss";
 
+/* WATCHDESK design tokens. Names follow shadcn/ui so its components pick them up. See DESIGN_SYSTEM.md. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafaf9;
+  --foreground: #0c0a09;
+  --card: #ffffff;
+  --card-foreground: #0c0a09;
+  --popover: #ffffff;
+  --popover-foreground: #0c0a09;
+  --muted: #f5f5f4;
+  --muted-foreground: #57534e;
+  --border: #e7e5e4;
+  --input: #e7e5e4;
+  /* Champagne gold: fills, focus rings, large numbers. Not for small body text (contrast). */
+  --accent-gold: #a8894f;
+  --primary: #0c0a09;
+  --primary-foreground: #fafaf9;
+  --ring: #a8894f;
+  --destructive: #b42318;
+  --status-available: #2f7d4f;
+  --status-reserved: #a16207;
+  --status-sold: #57534e;
+  --status-incoming: #2563a8;
+  --status-archived: #a8a29e;
+  --radius: 8px;
+}
+
+.dark {
+  --background: #0b0b0c;
+  --foreground: #fafaf9;
+  --card: #141416;
+  --card-foreground: #fafaf9;
+  --popover: #141416;
+  --popover-foreground: #fafaf9;
+  --muted: #1c1c1f;
+  --muted-foreground: #a8a29e;
+  --border: #27272a;
+  --input: #27272a;
+  --accent-gold: #c9ae7c;
+  --primary: #fafaf9;
+  --primary-foreground: #0b0b0c;
+  --ring: #c9ae7c;
+  --destructive: #f97066;
+  --status-available: #6fcf97;
+  --status-reserved: #f2c46d;
+  --status-sold: #a8a29e;
+  --status-incoming: #7ab4f5;
+  --status-archived: #71717a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-gold: var(--accent-gold);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-status-available: var(--status-available);
+  --color-status-reserved: var(--status-reserved);
+  --color-status-sold: var(--status-sold);
+  --color-status-incoming: var(--status-incoming);
+  --color-status-archived: var(--status-archived);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1; /* aligned digits for prices */
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
 }
