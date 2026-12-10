@@ -33,3 +33,7 @@ npm run dev
 npm test                # money and rules (no database needed)
 npm run test:db         # tenant isolation and sales rules against the local Supabase
 ```
+
+## Current setup (2026-12-10)
+- Supabase project `watchdesk` (free, Tokyo region). Beta migration applied through the SQL editor. Confirm email on, minimum password 8. Site URL `https://watchdesk-ten.vercel.app`; redirect URLs: that address, `https://*-watch-desk.vercel.app/**` (previews) and `http://localhost:3000/**`.
+- Vercel project `watchdesk` (Hobby), production branch `main`, address https://watchdesk-ten.vercel.app. Environment variables set for Production and Preview.
