@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, ChevronRight, Truck } from "lucide-react";
+import { ArrowUpRight, Camera, ChevronRight, Hourglass, Plus, Tag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { TrendChart } from "@/components/trend-chart";
 import { StatusBadge } from "@/components/status-badge";
 import { formatPeso } from "@/lib/money";
-import {
-  dashboardFigures, getWatch, operatingExpensesThisMonth, sales, trend, watchName, watches, type Status,
-} from "@/lib/sample-data";
+import { dashboardFigures, monthlyTrend, todayIn, watchName, type Status } from "@/lib/watch";
+import { listSales, listWatches } from "@/server/data";
+import { requireWorkspace } from "@/server/session";
 import { cn } from "@/lib/utils";
 
 const statusOrder: Status[] = ["available", "reserved", "incoming", "sold", "archived"];
@@ -27,23 +28,49 @@ function Stat({ label, value, note, emphasis }: { label: string; value: string; 
   );
 }
 
-export default function DashboardPage() {
-  const f = dashboardFigures(watches, sales, operatingExpensesThisMonth);
+const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-PH", { day: "numeric", month: "short" });
+
+export default async function DashboardPage() {
+  const [{ workspace, canEdit }, watches, allSales] = await Promise.all([requireWorkspace(), listWatches(), listSales()]);
+  const today = todayIn(workspace.time_zone);
+  const month = today.slice(0, 7);
+  const f = dashboardFigures(watches, allSales, month);
+  const trend = monthlyTrend(allSales, month);
+  const sales = allSales.filter((s) => !s.voided_at).slice(0, 5);
+  const monthName = new Date(month + "-01T00:00:00").toLocaleString("en-PH", { month: "long" });
+
+  if (watches.length === 0) {
+    return (
+      <div className="mx-auto max-w-xl pt-6 text-center">
+        <h1 className="font-display text-3xl tracking-tight">Welcome to {workspace.name}</h1>
+        <p className="mt-3 text-muted-foreground">Start by adding the watches you have now. Your totals and profit show up here as you go.</p>
+        {canEdit && (
+          <Button asChild className="mt-6 h-12 px-6 text-base">
+            <Link href="/inventory/new"><Plus /> Add your first watch</Link>
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const inStock = watches.filter((w) => w.status === "available" || w.status === "reserved");
+  const aged = (w: (typeof watches)[number]) => (Date.parse(today) - Date.parse(w.acquired_on)) / 86_400_000;
   const alerts = [
-    { href: "/inventory/w2", icon: CalendarClock, tone: "text-status-reserved", title: "Omega Speedmaster reservation", note: `Expires in 2 days · ${formatPeso(22500000)} balance due` },
-    { href: "/inventory/w6", icon: Truck, tone: "text-status-incoming", title: "Rolex Datejust 41 arriving", note: "Expected 12 Dec · paid in full" },
-    { href: "/inventory/w7", icon: CalendarClock, tone: "text-status-reserved", title: "Aquanaut layaway payment", note: `Due 15 Dec · ${formatPeso(50000000)}` },
-  ];
+    ...inStock.filter((w) => w.asking_cents === null).map((w) => ({ w, icon: Tag, tone: "text-status-reserved", note: "No asking price yet" })),
+    ...inStock.filter((w) => !w.thumb).map((w) => ({ w, icon: Camera, tone: "text-muted-foreground", note: "No photos yet" })),
+    ...inStock.filter((w) => aged(w) > 120).map((w) => ({ w, icon: Hourglass, tone: "text-status-reserved", note: `${Math.round(aged(w))} days in stock` })),
+  ].slice(0, 4);
   const attention = (
     <>
       <h2 className="text-sm font-medium">Needs attention</h2>
+      {alerts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">All good. Every watch in stock has a price and photos.</p>}
       <ul className="mt-2 -mx-2 text-sm">
-        {alerts.map(({ href, icon: Icon, tone, title, note }) => (
-          <li key={href}>
-            <Link href={href} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent active:bg-accent">
+        {alerts.map(({ w, icon: Icon, tone, note }) => (
+          <li key={w.id + note}>
+            <Link href={`/inventory/${w.id}`} className="flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent active:bg-accent">
               <Icon className={cn("size-5 shrink-0", tone)} />
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">{title}</span>
+                <span className="block font-medium">{watchName(w)}</span>
                 <span className="block text-muted-foreground">{note}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -60,16 +87,16 @@ export default function DashboardPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <p className="hidden text-sm text-muted-foreground sm:block">Dashboard</p>
-          <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">December at a glance</h1>
+          <h1 className="font-display text-2xl tracking-tight sm:text-3xl lg:text-4xl">{monthName} at a glance</h1>
         </div>
-        <span className="hidden text-xs text-muted-foreground sm:block">1–10 Dec 2026 · Manila time</span>
+        <span className="hidden text-xs text-muted-foreground sm:block">1–{day(today)} · Manila time</span>
       </div>
 
       <section aria-label="Needs attention" className="rounded-xl border bg-card p-4 lg:hidden">{attention}</section>
 
       <section aria-label="This month" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Net profit" value={formatPeso(f.netProfit)} note="After all expenses" emphasis />
-        <Stat label="Total sales" value={formatPeso(f.totalSales)} note={`${sales.length} watches sold`} />
+        <Stat label="Profit" value={formatPeso(f.netProfit)} note="After each sale’s shipping and fees" emphasis />
+        <Stat label="Total sales" value={formatPeso(f.totalSales)} note={`${f.soldUnits} ${f.soldUnits === 1 ? "watch" : "watches"} sold`} />
         <Stat label="Gross profit" value={formatPeso(f.grossProfit)} note="Before expenses" />
         <Stat label="Inventory value" value={formatPeso(f.inventoryValue)} note={`Cost ${formatPeso(f.inventoryCost)}`} />
       </section>
@@ -85,7 +112,7 @@ export default function DashboardPage() {
 
       <section aria-label="Stock" className="hidden grid-cols-4 gap-3 lg:grid">
         <Stat label="In stock (owned)" value={String(f.inventoryUnits)} note="Available and reserved" />
-        <Stat label="Reserved" value={String(f.reserved)} note="Deposits are not sales yet" />
+        <Stat label="Reserved" value={String(f.reserved)} note="Not counted as sold" />
         <Stat label="Incoming" value={String(f.incomingUnits)} note={`${formatPeso(f.incomingCost)} committed`} />
         <Stat label="On consignment" value={String(f.consignedUnits)} note={`${formatPeso(f.consignedValue)} asking, not yours`} />
       </section>
@@ -96,7 +123,7 @@ export default function DashboardPage() {
             <h2 className="text-sm font-medium">Sales and net profit</h2>
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" />Sales</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-2" />Net profit</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-2" />Profit</span>
             </div>
           </div>
           <div className="mt-4">
@@ -131,24 +158,22 @@ export default function DashboardPage() {
             All sales <ArrowUpRight className="size-3" />
           </Link>
         </div>
+        {sales.length === 0 && <p className="border-t p-4 text-sm text-muted-foreground lg:px-5">No sales yet. Open a watch and tap Record sale.</p>}
         <ul className="divide-y border-t">
-          {sales.map((s) => {
-            const w = getWatch(s.watchId)!;
-            return (
-              <li key={s.id}>
-                <Link href={`/inventory/${w.id}`} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-accent active:bg-accent lg:px-5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{watchName(w)}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {s.buyer} · {new Date(s.date).toLocaleDateString("en-PH", { day: "numeric", month: "short" })} · {s.method}
-                      {w.ownership === "consigned" && " · consigned"}
-                    </div>
+          {sales.map((s) => (
+            <li key={s.id}>
+              <Link href={`/inventory/${s.watch.id}`} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-accent active:bg-accent lg:px-5">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{watchName(s.watch)}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {s.buyer_name} · {day(s.sold_on)} · {s.payment_method}
+                    {s.ownership === "consigned" && " · consigned"}
                   </div>
-                  <div className="text-right text-sm font-medium">{formatPeso(s.price)}</div>
-                </Link>
-              </li>
-            );
-          })}
+                </div>
+                <div className="text-right text-sm font-medium">{formatPeso(s.price_cents)}</div>
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
     </div>

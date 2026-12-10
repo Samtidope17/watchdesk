@@ -24,7 +24,7 @@ export default async function ModulePage({ params }: PageProps<"/[module]">) {
         </div>
         <h2 className="mt-4 font-medium">No {item.label.toLowerCase()} yet</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">{item.blurb}</p>
-        <Button className="mt-6" disabled>Coming in Milestone {item.milestone}</Button>
+        <Button className="mt-6" disabled>Coming after the first beta</Button>
         <Link href="/dashboard" className="mt-3 text-sm text-muted-foreground underline-offset-4 hover:underline">
           Back to dashboard
         </Link>

@@ -14,7 +14,7 @@
   --muted: #f5f5f4;
   --muted-foreground: #57534e;
   --border: #e7e5e4;
-  --input: #e7e5e4;
+  --input: #a8a29e; /* darker than --border: fields stay visible on a phone in sunlight */
   /* Champagne gold: fills, focus rings, large numbers. Not for small body text (contrast). */
   --accent-gold: #a8894f;
   --primary: #0c0a09;

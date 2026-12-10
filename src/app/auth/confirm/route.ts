@@ -1,0 +1,24 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/server/supabase";
+import { safeNext } from "@/lib/safe-next";
+
+/** Email links (confirm sign-up, reset password) land here, sign the person in, then continue. */
+export async function GET(request: NextRequest) {
+  const q = request.nextUrl.searchParams;
+  const tokenHash = q.get("token_hash");
+  const type = q.get("type") as EmailOtpType | null;
+  const code = q.get("code");
+  const next = safeNext(q.get("next"));
+  const supabase = await createClient();
+
+  const { error } = tokenHash && type
+    ? await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
+    : code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : { error: new Error("missing token") };
+
+  // Build from the Host header: request.url can name a different host in local dev, which would drop the new cookie.
+  const base = `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`;
+  return NextResponse.redirect(new URL(error ? "/login?error=link" : next, base));
+}

@@ -2,7 +2,7 @@
 
 Inventory and business management for independent watch dealers: inventory, reservations and layaway, sales and trade-ins, consignment, expenses, contacts and reports. Multi-tenant SaaS, launching as a free private beta for 5 to 10 dealers.
 
-Status: **Milestone 0 (foundations)**. Not production-ready.
+Status: **first beta built** (login, shops, inventory with photos, sales). Not deployed yet.
 
 ## Stack
 
@@ -10,16 +10,13 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui
 
 ## Run locally
 
-```bash
-npm install
-cp .env.example .env.local   # fill in once the Supabase project exists (Milestone 2)
-npm run dev                  # http://localhost:3000
-```
+See [docs/SETUP.md](docs/SETUP.md) for Supabase, Vercel and local development.
 
 Checks (also run in CI on every push and pull request):
 
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
+npm run test:db   # needs `supabase start`
 ```
 
 ## Docs

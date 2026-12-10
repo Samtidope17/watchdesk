@@ -1,4 +1,4 @@
-import type { Ownership, Status } from "@/lib/sample-data";
+import type { Ownership, Status } from "@/lib/watch";
 import { cn } from "@/lib/utils";
 
 const tone: Record<Status, string> = {

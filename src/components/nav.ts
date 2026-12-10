@@ -15,6 +15,6 @@ export const nav: NavItem[] = [
   { href: "/expenses", label: "Expenses", icon: Wallet, milestone: 4, blurb: "Shipping, fees, servicing and shop costs, with receipt photos, so net profit is real." },
   { href: "/contacts", label: "Contacts", icon: Users, milestone: 3, blurb: "Buyers, suppliers and consignors in one list, each with their full history with you." },
   { href: "/reports", label: "Reports", icon: ChartColumn, milestone: 5, blurb: "Monthly sales and profit, inventory value and aging, best-selling brands, all exportable." },
-  { href: "/settings", label: "Settings", icon: Settings, milestone: 2, blurb: "Your shop profile, team members, plan and preferences." },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 

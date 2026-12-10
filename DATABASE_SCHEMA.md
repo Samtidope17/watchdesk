@@ -1,6 +1,8 @@
 # Database schema
 
-Status: design only. Tables are created by migrations from Milestone 2 on; this file is updated with each migration.
+Status: first beta migration `supabase/migrations/20261210000000_beta.sql` creates `workspaces`, `workspace_members`, `watches`, `watch_serials`, `watch_photos`, `sales`, the `watch-photos` bucket and functions `create_workspace`, `record_sale`, `void_sale`. The rest of the tables below come in later milestones.
+
+Beta differences from the design: cost basis is `purchase_cost_cents + other_costs_cents` on the watch (a `watch_costs` table comes with expenses); serial numbers live in `watch_serials` so staff can't select them; `sales.profit_cents` is a generated column; sales are written only through `record_sale`/`void_sale`; a trigger keeps `status = 'sold'` in step with a live sale; no `deleted_at` yet (watches are archived, never deleted).
 
 ## Conventions
 - Every business table: `id uuid`, `workspace_id uuid not null`, `created_at`, `updated_at`, `created_by`, `deleted_at` (soft delete).
