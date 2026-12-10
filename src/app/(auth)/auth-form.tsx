@@ -11,9 +11,10 @@ const linkClass = "inline-flex min-h-11 items-center font-medium underline under
 export function LoginForm() {
   const params = useSearchParams();
   const [state, action] = useActionState<FormState, FormData>(login, undefined);
-  const linkError = params.get("error") === "link" && !state
-    ? { error: "That link has expired or was already used. Log in, or ask for a new link." }
-    : state;
+  const linkError = state ?? (
+    params.get("error") === "link" ? { error: "That link has expired or was already used. Log in, or ask for a new link." }
+    : params.get("error") === "other-browser" ? { message: "If this was your sign-up link, your email is confirmed. Log in below. (For a password reset, open the link on the same phone and browser where you asked for it.)" }
+    : undefined);
   return (
     <form action={action} className="space-y-4">
       <h1 className="text-xl font-semibold">Log in</h1>

@@ -10,7 +10,7 @@ Two free accounts are needed. Nothing here costs money.
    - **SQL Editor** → paste all of `supabase/migrations/20261210000000_beta.sql` → **Run**.
    - **Authentication → Sign In / Providers → Email**: keep "Confirm email" on. Minimum password length 8.
    - **Authentication → URL Configuration**: Site URL = the app's address (from Vercel, step 2). Add `http://localhost:3000/**` and the Vercel address with `/**` to Redirect URLs.
-   - **Authentication → Emails → Templates**: paste `supabase/templates/confirmation.html` into "Confirm signup" and `supabase/templates/recovery.html` into "Reset password". These links work even when the email opens in another browser on the phone.
+   - **Authentication → Emails → Templates**: on the free plan, templates can only be edited after setting up custom SMTP. Until then the default emails work: sign-up links confirm the email from any browser, but a password-reset link must be opened in the same browser where it was asked for. Once custom SMTP is set up, paste `supabase/templates/confirmation.html` into "Confirm signup" and `supabase/templates/recovery.html` into "Reset password" so links work in any browser.
    - **Project Settings → API**: copy the Project URL and the publishable (anon) key into Vercel (step 2). The secret/service-role key is **not** needed by the app; never paste it anywhere.
 
 Free-plan limits to know: the built-in email sender sends only a few emails per hour, enough for 2–3 beta dealers. Before inviting more, connect a free email service (custom SMTP). Free projects pause after a week with no use; any visit wakes them.

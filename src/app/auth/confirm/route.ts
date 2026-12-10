@@ -20,5 +20,8 @@ export async function GET(request: NextRequest) {
 
   // Build from the Host header: request.url can name a different host in local dev, which would drop the new cookie.
   const base = `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`;
-  return NextResponse.redirect(new URL(error ? "/login?error=link" : next, base));
+  // Supabase confirms the email before redirecting here with a code; the code only works in the browser that
+  // signed up. Opened elsewhere (e.g. inside the Gmail app), the email is still confirmed: ask them to log in.
+  const failed = code && !tokenHash ? "/login?error=other-browser" : "/login?error=link";
+  return NextResponse.redirect(new URL(error ? failed : next, base));
 }
